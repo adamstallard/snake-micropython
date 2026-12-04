@@ -1,0 +1,276 @@
+<title>Snake Duel Simulator</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday/hobby: previewing a homebrew calculator game before building it
+   IDEA the calculator: moulded housing around the real 128x64 LCD, settings menu on the LCD itself
+   PICTURE the LCD, every calculator pixel drawn, you vs the CPU snake
+   COLOUR navy housing, grey-green LCD, white keys, coral EXE accent
+   TYPE Space Grotesk + Inter
+   LAYOUT laptop: calculator left, rules + choices right; phone: calculator, pad, rules */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f6,#0d1220);--ink:light-dark(#121826,#e8ecf4);--mute:light-dark(#4a5468,#a3adc2);--case:#1b2a4e;--case2:#24365f;--key:#f2f4f8;--keyink:#1b2a4e;--acc:#ff6b4a;--panel:light-dark(#ffffff,#161d30);--line:light-dark(#d5dbe6,#2a3450)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(20px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font:700 clamp(32px,5vw,46px)/1.05 "Space Grotesk",sans-serif;letter-spacing:-.02em;margin:0 0 8px}
+h2{font:700 20px/1.2 "Space Grotesk",sans-serif;margin:0 0 12px}
+.lede{color:var(--mute);margin:0 0 24px;max-width:66ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(20px,4vw,44px);align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.calc{background:linear-gradient(170deg,var(--case2),var(--case));border-radius:28px 28px 44px 44px;padding:20px 20px 26px;box-shadow:inset 0 2px 0 #ffffff22,inset 0 -3px 0 #0006,0 12px 28px #0b122a40;max-width:600px}
+.brand{display:flex;justify-content:space-between;gap:8px;color:#c9d4ee;font:600 13px Inter;margin:0 6px 10px}
+.brand b{font:700 15px "Space Grotesk";color:#fff}
+.bezel{background:#0e1730;border-radius:12px;padding:12px;box-shadow:inset 0 2px 6px #000a}
+canvas{display:block;width:100%;aspect-ratio:2/1;border-radius:3px;touch-action:none}
+.dims{color:#8fa0c8;font:500 13px Inter;margin:8px 2px 0;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;min-height:20px}
+.dims b{color:#fff}
+.keys{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center;margin-top:20px}
+.fk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.k{font:700 15px Inter;background:var(--key);color:var(--keyink);border:0;border-radius:8px;padding:8px 6px;min-height:46px;cursor:pointer;box-shadow:0 3px 0 #9aa6c0;touch-action:manipulation}
+.k small{display:block;font:600 11px Inter;color:#6a7694}
+.k:active{transform:translateY(2px);box-shadow:0 1px 0 #9aa6c0}
+.k.exe{background:var(--acc);color:#fff;box-shadow:0 3px 0 #b8432a}
+.k.exe small{color:#ffe1d8}
+.pad{position:relative;width:156px;height:156px;border-radius:50%;background:#0e1730;box-shadow:inset 0 2px 6px #000a}
+.pad button{position:absolute;width:52px;height:52px;border-radius:12px;border:0;background:var(--key);color:var(--keyink);font:700 18px Inter;cursor:pointer;box-shadow:0 3px 0 #9aa6c0;touch-action:none}
+.pad button.on{transform:translateY(2px);box-shadow:0 1px 0 #9aa6c0}
+.pu{left:52px;top:4px}.pd{left:52px;bottom:4px}.pl{left:4px;top:52px}.pr{right:4px;top:52px}
+@media(max-width:460px){.keys{grid-template-columns:minmax(0,1fr)}.pad{margin:0 auto;order:-1}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.panel+.panel{margin-top:16px}
+.panel p{margin:0 0 10px}.panel p:last-child{margin:0}
+.panel ul{margin:0;padding-left:20px}.panel li{margin:5px 0}
+.kt{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;align-items:center}
+kbd{font:600 13px Inter;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 7px;white-space:nowrap;background:var(--bg)}
+.hint{color:var(--mute);font-size:14px}
+.ask{border-left:4px solid var(--acc)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px}
+.legend span{display:flex;align-items:center;gap:8px;font-size:14px}
+.legend canvas{width:24px;height:24px;aspect-ratio:auto;image-rendering:pixelated}
+</style>
+
+<div class="band"><div class="wrap">
+<h1>Snake Duel</h1>
+<p class="lede">You against a CPU snake on the 128&times;64 screen, racing for fruit until the clock runs out. Press EXE for the settings menu, which is drawn on the calculator screen just as the Python version will show it.</p>
+<div class="grid">
+  <div class="calc">
+    <div class="brand"><b>SNAKE DUEL</b><span>PythonExtra &middot; duel.py</span></div>
+    <div class="bezel">
+      <canvas id="lcd" width="768" height="384" aria-label="Calculator screen"></canvas>
+      <div class="dims"><span id="st">Press EXE for settings</span><span id="fdim"></span></div>
+    </div>
+    <div class="keys">
+      <div class="fk">
+        <button class="k exe" id="exe">EXE<small>select / start</small></button>
+        <button class="k" id="exit">EXIT<small>pause / back</small></button>
+      </div>
+      <div class="pad">
+        <button class="pu" data-d="3" aria-label="Up">&#9650;</button>
+        <button class="pl" data-d="2" aria-label="Left">&#9664;</button>
+        <button class="pr" data-d="0" aria-label="Right">&#9654;</button>
+        <button class="pd" data-d="1" aria-label="Down">&#9660;</button>
+      </div>
+    </div>
+  </div>
+  <div>
+    <div class="panel">
+      <h2>Keys</h2>
+      <div class="kt">
+        <span><kbd>&uarr;</kbd> <kbd>&darr;</kbd></span><span>Menu: choose a setting</span>
+        <span><kbd>&larr;</kbd> <kbd>&rarr;</kbd></span><span>Menu: change it</span>
+        <span><kbd>Arrows</kbd></span><span>Game: steer (also <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>)</span>
+        <span><kbd>Enter</kbd></span><span>EXE: open menu, start, resume, play again</span>
+        <span><kbd>Esc</kbd></span><span>EXIT: pause, then back to the menu</span>
+      </div>
+      <div class="legend">
+        <span><canvas id="lg1" width="4" height="4"></canvas>You</span>
+        <span><canvas id="lg2" width="4" height="4"></canvas>CPU</span>
+        <span><canvas id="lg3" width="4" height="4"></canvas>Fruit</span>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Rules as built</h2>
+      <ul>
+        <li>Both snakes move at the same moment each step.</li>
+        <li>A head that hits a wall, either snake&rsquo;s body or the other head dies. Two heads reaching the same cell kill both.</li>
+        <li>Dying resets that snake&rsquo;s score to 0 and respawns it at starting length. The game carries on.</li>
+        <li>When the clock reaches 0:00, the higher current score wins. Equal scores are a draw.</li>
+        <li>The CPU avoids any square holding a wall or snake, then steps one square closer to the nearest fruit. It never looks further ahead.</li>
+      </ul>
+    </div>
+    <div class="panel ask">
+      <h2>Choices I made for you to check</h2>
+      <ul>
+        <li><b>AI level 1&ndash;5</b> means a 60, 70, 80, 90 or 100% chance of a smart move each step. Otherwise it picks any of its 3 directions at random, even into a wall.</li>
+        <li><b>Time</b> is a fifth setting: 30, 60, 90, 120 or 180 seconds.</li>
+        <li><b>Respawn</b> is immediate, on your side (left) or the CPU&rsquo;s (right), in the free row nearest the middle.</li>
+        <li><b>Killing</b> the other snake earns no points.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+</div></div>
+
+<script>
+{
+const W=128,H=64,S=6,TOP=9;
+const cv=document.getElementById('lcd'),ctx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const OFF='#bcc5b3',ON='#1b2216',BG='#c7cfbf';
+const px=new Uint8Array(W*H);
+const FONT={'0':'111101101101111','1':'010110010010111','2':'111001111100111','3':'111001111001111','4':'101101111001001','5':'111100111001111','6':'111100111101111','7':'111001001010010','8':'111101111101111','9':'111101111001111','A':'010101111101101','B':'110101110101110','C':'011100100100011','D':'110101101101110','E':'111100110100111','F':'111100110100100','G':'011100101101011','H':'101101111101101','I':'111010010010111','J':'001001001101010','K':'101101110101101','L':'100100100100111','M':'101111111101101','N':'110101101101101','O':'010101101101010','P':'110101110100100','Q':'010101101110011','R':'110101110101101','S':'011100010001110','T':'111010010010010','U':'101101101101111','V':'101101101101010','W':'101101111111101','X':'101101010101101','Y':'101101010010010','Z':'111001010100111',':':'000010000010000','-':'000000111000000','!':'010010010000010','/':'001001010100100','>':'100010001010100','<':'001010100010001','%':'101001010100101'};
+const set=(x,y,v)=>{if(x>=0&&y>=0&&x<W&&y<H)px[y*W+x]=v};
+const text=(x,y,s)=>{for(const ch of s.toUpperCase()){const g=FONT[ch];if(g)for(let r=0;r<5;r++)for(let c=0;c<3;c++)if(g[r*3+c]==='1')set(x+c,y+r,1);x+=4}};
+const textR=(xr,y,s)=>text(xr-s.length*4+1,y,s),textC=(xc,y,s)=>text(xc-s.length*2,y,s);
+const fill=(x0,y0,x1,y1,v)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)set(x,y,v)};
+const rect=(x0,y0,x1,y1)=>{for(let x=x0;x<=x1;x++){set(x,y0,1);set(x,y1,1)}for(let y=y0;y<=y1;y++){set(x0,y,1);set(x1,y,1)}};
+function render(){ctx.fillStyle=BG;ctx.fillRect(0,0,cv.width,cv.height);for(let y=0;y<H;y++)for(let x=0;x<W;x++){ctx.fillStyle=px[y*W+x]?ON:OFF;ctx.fillRect(x*S,y*S,S-1,S-1)}}
+
+// ---- settings (same order and ranges as the calculator menu) ----
+const OPTS=[
+  {k:'blk',name:'BLOCK',vals:[2,3,4],fmt:v=>v+'X'+v},
+  {k:'speed',name:'SPEED',vals:[2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],fmt:v=>v+'/S'},
+  {k:'fruit',name:'FRUIT',vals:[1,2,3,4,5],fmt:v=>''+v},
+  {k:'ai',name:'AI',vals:[1,2,3,4,5],fmt:v=>v+'/5'},
+  {k:'time',name:'TIME',vals:[30,60,90,120,180],fmt:v=>v+'S'}];
+const CFG={blk:4,speed:6,fruit:3,ai:3,time:90};
+const SMART=[0,.6,.7,.8,.9,1];
+let row=0,mode='demo';
+
+// ---- board ----
+const DX=[1,0,-1,0],DY=[0,1,0,-1];
+let b,cols,rows,ox,oy,grid,fruits,snakes,timer=null,endAt=0,left=0;
+function layout(){b=CFG.blk;cols=Math.floor(126/b);rows=Math.floor(54/b);ox=1+Math.floor((126-cols*b)/2);oy=TOP+Math.floor((54-rows*b)/2);grid=new Uint8Array(cols*rows);$('fdim').textContent='Field '+cols+'×'+rows}
+function pattern(kind,i,j){ // 1 you, 2 cpu, 3 fruit
+  if(kind===1)return b===2?1:(i<b-1&&j<b-1);
+  if(kind===2){if(b===2)return i===j;return i<3&&j<3&&(i+j)%2===0}
+  if(kind===3){if(b===2)return i===0&&j===0;if(b===3)return i===1||j===1;return (i===0||i===3)!==(j===0||j===3)}
+  return 0}
+function cell(x,y,kind){grid[y*cols+x]=kind;const x0=ox+x*b,y0=oy+y*b;for(let j=0;j<b;j++)for(let i=0;i<b;i++)set(x0+i,y0+j,pattern(kind,i,j)?1:0)}
+const at=(x,y)=>(x<0||y<0||x>=cols||y>=rows)?-1:grid[y*cols+x];
+function border(){px.fill(0);rect(0,TOP-1,127,63)}
+function addFruit(){let free=0;for(const g of grid)if(!g)free++;if(!free)return;for(;;){const x=Math.floor(Math.random()*cols),y=Math.floor(Math.random()*rows);if(!at(x,y)){fruits.push([x,y]);cell(x,y,3);return}}}
+function spawn(sn){
+  const mid=rows>>1,order=[mid];for(let d=1;d<rows;d++){if(mid-d>=0)order.push(mid-d);if(mid+d<rows)order.push(mid+d)}
+  for(const y of order){
+    const xs=sn.id===1?[1,2,3,4]:[cols-2,cols-3,cols-4,cols-5];
+    if(xs.every(x=>!at(x,y))){sn.body=xs.map(x=>[x,y]);sn.dir=sn.id===1?0:2;sn.turns=[];sn.body.forEach(([x,y])=>cell(x,y,sn.id));return}
+  }
+  for(let t=0;t<500;t++){const x=1+Math.floor(Math.random()*(cols-5)),y=Math.floor(Math.random()*rows);const xs=[x,x+1,x+2,x+3];if(xs.every(v=>!at(v,y))){sn.body=xs.map(v=>[v,y]);sn.dir=0;sn.turns=[];sn.body.forEach(([a,c])=>cell(a,c,sn.id));return}}
+  sn.body=[];
+}
+function hud(){
+  fill(0,0,127,TOP-2,0);
+  text(1,1,'YOU '+snakes[0].score);textR(126,1,'CPU '+snakes[1].score);
+  const s=Math.max(0,Math.ceil(left/1000));textC(64,1,Math.floor(s/60)+':'+String(s%60).padStart(2,'0'));
+}
+function newGame(){
+  layout();border();fruits=[];
+  snakes=[{id:1,score:0,body:[],dir:0,turns:[]},{id:2,score:0,body:[],dir:2,turns:[]}];
+  spawn(snakes[0]);spawn(snakes[1]);
+  while(fruits.length<CFG.fruit)addFruit();
+  left=CFG.time*1000;hud();render();
+}
+
+// ---- CPU: avoid obstacles, then one step closer to the nearest fruit ----
+function aiDir(A){
+  const opts=[0,1,2,3].filter(d=>d!==(A.dir+2)%4);
+  if(Math.random()>=SMART[CFG.ai])return opts[Math.floor(Math.random()*3)];
+  const [hx,hy]=A.body[A.body.length-1];
+  const safe=opts.filter(d=>{const g=at(hx+DX[d],hy+DY[d]);return g===0||g===3});
+  if(!safe.length)return A.dir;
+  let tgt=null,best=1e9;for(const f of fruits){const dd=Math.abs(f[0]-hx)+Math.abs(f[1]-hy);if(dd<best){best=dd;tgt=f}}
+  if(tgt){const closer=safe.filter(d=>Math.abs(tgt[0]-hx-DX[d])+Math.abs(tgt[1]-hy-DY[d])<best);
+    if(closer.length)return closer.includes(A.dir)?A.dir:closer[Math.floor(Math.random()*closer.length)]}
+  return safe.includes(A.dir)?A.dir:safe[Math.floor(Math.random()*safe.length)];
+}
+
+// ---- one step for both snakes ----
+const NAME=['','You','CPU'];
+function step(){
+  const [P,A]=snakes;
+  if(P.turns.length)P.dir=P.turns.shift();
+  A.dir=aiDir(A);
+  const nh=sn=>{const [x,y]=sn.body[sn.body.length-1];return [x+DX[sn.dir],y+DY[sn.dir]]};
+  const heads=snakes.map(nh),eats=heads.map(([x,y])=>at(x,y)===3);
+  const why=['',''];
+  const hit=(i)=>{const [x,y]=heads[i],g=at(x,y);if(g<0){why[i]='hit the wall';return true}
+    if(g===1||g===2){for(let k=0;k<2;k++){const t=snakes[k].body[0];if(!eats[k]&&t[0]===x&&t[1]===y)return false}
+      why[i]=g===snakes[i].id?'hit itself':(i?'hit you':'hit the CPU');return true}
+    return false};
+  const dead=[hit(0),hit(1)];
+  if(heads[0][0]===heads[1][0]&&heads[0][1]===heads[1][1]){dead[0]=dead[1]=true;why[0]=why[1]='head-on'}
+  snakes.forEach((sn,i)=>{if(dead[i]){sn.body.forEach(([x,y])=>cell(x,y,0));sn.body=[];sn.score=0}});
+  snakes.forEach((sn,i)=>{if(dead[i])return;
+    if(!eats[i]){const [tx,ty]=sn.body.shift();if(at(tx,ty)===sn.id)cell(tx,ty,0)}
+    else{sn.score++;fruits=fruits.filter(f=>f[0]!==heads[i][0]||f[1]!==heads[i][1])}
+    sn.body.push(heads[i]);cell(heads[i][0],heads[i][1],sn.id)});
+  snakes.forEach((sn,i)=>{if(dead[i])spawn(sn)});
+  while(fruits.length<CFG.fruit&&fruits.length<cols*rows)addFruit();
+  if(dead[0]&&dead[1])$('st').textContent=why[0]==='head-on'?'Head-on: both reset':'Both crashed: both reset';
+  else if(dead[0])$('st').textContent='You '+why[0]+': your score resets';
+  else if(dead[1])$('st').textContent='CPU '+why[1]+': its score resets';
+  left=endAt-performance.now();hud();
+  if(left<=0)return finish();
+  render();
+}
+function box(lines){const w=Math.max(...lines.map(l=>l.length))*4+10,h=lines.length*8+6,x0=64-(w>>1),y0=36-(h>>1);fill(x0,y0,x0+w,y0+h,0);rect(x0,y0,x0+w,y0+h);lines.forEach((l,i)=>textC(64,y0+5+i*8,l));render()}
+function finish(){
+  stopT();mode='over';const [P,A]=snakes;left=0;hud();
+  const res=P.score>A.score?'YOU WIN!':A.score>P.score?'CPU WINS':'DRAW';
+  box(['TIME UP!',res,'YOU '+P.score+'   CPU '+A.score,'EXE: AGAIN  EXIT: MENU']);$('st').textContent=res==='DRAW'?'Draw':res==='YOU WIN!'?'You win':'CPU wins';
+}
+const stopT=()=>{clearInterval(timer);timer=null};
+function run(){stopT();endAt=performance.now()+left;timer=setInterval(step,1000/CFG.speed)}
+function start(){newGame();mode='play';$('st').textContent='Go!';run()}
+function pause(){stopT();left=endAt-performance.now();mode='pause';box(['PAUSED','EXE: RESUME','EXIT: MENU']);$('st').textContent='Paused'}
+function resume(){border();fruits.forEach(([x,y])=>cell(x,y,3));snakes.forEach(sn=>sn.body.forEach(([x,y])=>cell(x,y,sn.id)));hud();render();mode='play';$('st').textContent='Go!';run()}
+
+// ---- menu on the LCD ----
+function menu(){
+  mode='menu';stopT();px.fill(0);textC(64,1,'SNAKE DUEL');for(let x=0;x<W;x++)set(x,8,1);
+  OPTS.forEach((o,i)=>{const y=11+i*8;if(i===row)text(4,y,'>');text(12,y,o.name);textR(110,y,'< '+o.fmt(CFG[o.k])+' >')});
+  text(4,57,'EXE: START');textR(126,57,'EXIT: QUIT');render();$('st').textContent='Menu';
+  layout();
+}
+function menuKey(d){
+  if(d===3)row=(row+OPTS.length-1)%OPTS.length;else if(d===1)row=(row+1)%OPTS.length;
+  else{const o=OPTS[row],i=o.vals.indexOf(CFG[o.k]);CFG[o.k]=o.vals[Math.max(0,Math.min(o.vals.length-1,i+(d===0?1:-1)))]}
+  menu();
+}
+function demo(){ // a posed moment before the first game
+  mode='demo';stopT();layout();border();fruits=[];
+  snakes=[{id:1,score:4,body:[[3,9],[4,9],[5,9],[6,9],[7,9],[7,8],[7,7],[8,7],[9,7],[10,7],[11,7]],dir:0},{id:2,score:3,body:[[27,3],[26,3],[25,3],[24,3],[23,3],[23,4],[22,4],[21,4],[20,4],[19,4]],dir:2}];
+  snakes.forEach(sn=>sn.body.forEach(([x,y])=>cell(x,y,sn.id)));
+  [[15,7],[16,3],[25,10]].forEach(([x,y])=>{fruits.push([x,y]);cell(x,y,3)});
+  left=74000;hud();fill(36,46,92,54,0);textC(64,48,'EXE: SETTINGS');render();$('st').textContent='Press EXE for settings';
+}
+
+// ---- keys ----
+const KEYDIR={ArrowRight:0,ArrowDown:1,ArrowLeft:2,ArrowUp:3,d:0,s:1,a:2,w:3,D:0,S:1,A:2,W:3};
+function arrow(d){
+  if(mode==='menu')return menuKey(d);
+  if(mode!=='play')return;
+  const P=snakes[0];if(P.turns.length>=2)return;
+  const last=P.turns.length?P.turns[P.turns.length-1]:P.dir;
+  if(d!==last&&d!==(last+2)%4)P.turns.push(d);
+}
+function exe(){if(mode==='demo')menu();else if(mode==='menu')start();else if(mode==='pause')resume();else if(mode==='over')start()}
+function exit(){if(mode==='play')pause();else if(mode==='pause'||mode==='over')menu();else if(mode==='menu')demo()}
+addEventListener('keydown',e=>{
+  if(KEYDIR[e.key]!=null){e.preventDefault();if(!e.repeat||mode==='menu')arrow(KEYDIR[e.key])}
+  else if(e.key==='Enter'){e.preventDefault();exe()}
+  else if(e.key==='Escape'){e.preventDefault();exit()}
+});
+document.querySelectorAll('.pad button').forEach(btn=>{
+  btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.classList.add('on');arrow(+btn.dataset.d)});
+  const up=()=>btn.classList.remove('on');btn.addEventListener('pointerup',up);btn.addEventListener('pointercancel',up);btn.addEventListener('pointerleave',up);
+});
+$('exe').onclick=exe;$('exit').onclick=exit;
+// legend swatches at 4x4
+[1,2,3].forEach(k=>{const c=$('lg'+k).getContext('2d');const ob=b;b=4;for(let j=0;j<4;j++)for(let i=0;i<4;i++){c.fillStyle=pattern(k,i,j)?ON:BG;c.fillRect(i,j,1,1)}b=ob});
+demo();
+}
+</script>
