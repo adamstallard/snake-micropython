@@ -1,0 +1,438 @@
+<title>Calculator Snake Sim</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday/hobby: testing a homebrew calculator game before building it
+   IDEA the calculator: moulded housing, 128x64 LCD at real pixel count, key pad
+   PICTURE the LCD itself, every calculator pixel drawn as a visible dot
+   COLOUR navy housing, grey-green LCD, white keys, coral EXE accent
+   TYPE Space Grotesk + Inter
+   LAYOUT laptop: calculator left, settings + keys right; phone: calculator, pad, settings */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f6,#0d1220);--ink:light-dark(#121826,#e8ecf4);--mute:light-dark(#4a5468,#a3adc2);--case:#1b2a4e;--case2:#24365f;--key:#f2f4f8;--keyink:#1b2a4e;--acc:#ff6b4a;--panel:light-dark(#ffffff,#161d30);--line:light-dark(#d5dbe6,#2a3450)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(20px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font:700 clamp(32px,5vw,46px)/1.05 "Space Grotesk",sans-serif;letter-spacing:-.02em;margin:0 0 8px}
+h2{font:700 20px/1.2 "Space Grotesk",sans-serif;margin:0 0 12px}
+.lede{color:var(--mute);margin:0 0 24px;max-width:66ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(20px,4vw,44px);align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.calc{background:linear-gradient(170deg,var(--case2),var(--case));border-radius:28px 28px 44px 44px;padding:20px 20px 26px;box-shadow:inset 0 2px 0 #ffffff22,inset 0 -3px 0 #0006,0 12px 28px #0b122a40;max-width:600px}
+.brand{display:flex;justify-content:space-between;gap:8px;color:#c9d4ee;font:600 13px Inter;margin:0 6px 10px}
+.brand b{font:700 15px "Space Grotesk";color:#fff}
+.bezel{background:#0e1730;border-radius:12px;padding:12px;box-shadow:inset 0 2px 6px #000a}
+canvas{display:block;width:100%;aspect-ratio:2/1;border-radius:3px;touch-action:none}
+.dims{color:#8fa0c8;font:500 13px Inter;margin:8px 2px 0;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.dims b{color:#fff;font-variant-numeric:tabular-nums}
+.keys{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center;margin-top:20px}
+.fk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.k{font:700 15px Inter;background:var(--key);color:var(--keyink);border:0;border-radius:8px;padding:8px 6px;min-height:46px;cursor:pointer;box-shadow:0 3px 0 #9aa6c0;touch-action:manipulation}
+.k small{display:block;font:600 11px Inter;color:#6a7694}
+.k:active,.k.on{transform:translateY(2px);box-shadow:0 1px 0 #9aa6c0}
+.k.exe{background:var(--acc);color:#fff;box-shadow:0 3px 0 #b8432a;grid-column:span 2}
+.k.exe small{color:#ffe1d8}
+.pad{position:relative;width:156px;height:156px;border-radius:50%;background:#0e1730;box-shadow:inset 0 2px 6px #000a}
+.pad button{position:absolute;width:52px;height:52px;border-radius:12px;border:0;background:var(--key);color:var(--keyink);font:700 18px Inter;cursor:pointer;box-shadow:0 3px 0 #9aa6c0;touch-action:none}
+.pad button.on{transform:translateY(2px);box-shadow:0 1px 0 #9aa6c0}
+.pu{left:52px;top:4px}.pd{left:52px;bottom:4px}.pl{left:4px;top:52px}.pr{right:4px;top:52px}
+@media(max-width:460px){.keys{grid-template-columns:minmax(0,1fr)}.pad{margin:0 auto;order:-1}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.panel+.panel{margin-top:16px}
+.panel p{margin:0 0 10px}.panel p:last-child{margin:0}
+.kt{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;align-items:center}
+kbd{font:600 13px Inter;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 7px;white-space:nowrap;background:var(--bg)}
+.row{margin:0 0 16px}.row:last-child{margin:0}
+.lab{display:flex;justify-content:space-between;gap:10px;font-weight:600;margin-bottom:6px}
+.lab output{font-variant-numeric:tabular-nums;color:var(--acc)}
+.hint{color:var(--mute);font-size:14px;margin-top:4px}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{font:600 14px Inter;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer}
+.seg button.sel{background:var(--acc);border-color:var(--acc);color:#fff}
+.chk{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.chk input{width:20px;height:20px;margin-top:2px;accent-color:var(--acc);flex:none}
+pre{overflow-x:auto;background:#0e1730;color:#dfe6f5;border-radius:12px;padding:18px;font:13.5px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:0;max-height:560px}
+.codehead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.copy{font:600 14px Inter;background:var(--acc);color:#fff;border:0;border-radius:8px;padding:10px 16px;min-height:44px;cursor:pointer}
+</style>
+
+<div class="band"><div class="wrap">
+<h1>Snake at calculator speed</h1>
+<p class="lede">A 128&times;64 screen with every calculator pixel drawn, moving at the speed you choose and with the same layout and key handling as <code>snake.py</code> for PythonExtra. Each move redraws only the new head and erases the old tail.</p>
+<div class="grid">
+  <div class="calc">
+    <div class="brand"><b>SNAKE</b><span>PythonExtra &middot; gint</span></div>
+    <div class="bezel">
+      <canvas id="lcd" width="768" height="384" aria-label="Calculator screen"></canvas>
+      <div class="dims"><span>Field <b id="fdim">31&times;13</b> cells</span><span><b id="pxs">32</b> pixels changed per move</span><span id="st">Press EXE</span></div>
+    </div>
+    <div class="keys">
+      <div class="fk">
+        <button class="k exe" id="exe">EXE<small>start / restart</small></button>
+        <button class="k" id="exit" style="grid-column:span 2">EXIT<small>pause / resume</small></button>
+      </div>
+      <div class="pad">
+        <button class="pu" data-d="3" aria-label="Up">&#9650;</button>
+        <button class="pl" data-d="2" aria-label="Left">&#9664;</button>
+        <button class="pr" data-d="0" aria-label="Right">&#9654;</button>
+        <button class="pd" data-d="1" aria-label="Down">&#9660;</button>
+      </div>
+    </div>
+  </div>
+  <div>
+    <div class="panel">
+      <h2>Keys</h2>
+      <div class="kt">
+        <span><kbd>&larr;</kbd> <kbd>&uarr;</kbd> <kbd>&rarr;</kbd> <kbd>&darr;</kbd></span><span>Steer (also <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>)</span>
+        <span><kbd>Enter</kbd></span><span>EXE: start or restart</span>
+        <span><kbd>Esc</kbd> <kbd>P</kbd></span><span>EXIT: pause and resume</span>
+      </div>
+      <p class="hint" style="margin-top:10px">On a phone, use the round pad. Hold a direction briefly, as you would on the calculator.</p>
+    </div>
+    <div class="panel">
+      <h2>Calculator settings</h2>
+      <div class="row">
+        <div class="lab"><label for="spd">Moves per second</label><output id="spdv">6</output></div>
+        <input type="range" id="spd" min="2" max="16" step="1" value="6">
+        <div class="seg" id="presets"><button data-v="3">Slow 3</button><button data-v="6" class="sel">Middle guess 6</button><button data-v="10">Fast 10</button></div>
+        <p class="hint">Set this to 60 &divide; the seconds your speed test takes.</p>
+      </div>
+      <div class="row">
+        <div class="lab"><span>Block size</span><output id="blkv">4&times;4 px</output></div>
+        <div class="seg" id="blocks"><button data-v="2">2&times;2</button><button data-v="3">3&times;3</button><button data-v="4" class="sel">4&times;4</button></div>
+      </div>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="strict"><span><b>Casio Basic Getkey</b><br><span class="hint">Off: every press is queued, as in the PythonExtra version. On: a key counts only if it is still held when the program checks once per move, so quick taps can be missed, as in Casio Basic.</span></span></label>
+      </div>
+    </div>
+  </div>
+</div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+  <div class="codehead"><h2 style="margin:0">snake.py for PythonExtra</h2><button class="copy" id="copy">Copy code</button></div>
+  <p class="hint" style="margin:0 0 12px">Copy to the calculator over USB, then open it from PythonExtra. Menu: &larr; &rarr; block size, &uarr; &darr; speed, EXE start, EXIT quit.</p>
+  <pre id="src"># SNAKE for PythonExtra (fx-9750GIII / fx-9860GIII)
+# Real-time arrows via the gint module.
+# Menu: LEFT/RIGHT block size, UP/DOWN speed,
+#       EXE start, EXIT quit.
+# In game: arrows steer, EXIT pauses.
+from gint import *
+from random import randint
+try:
+    from time import ticks_ms
+    def now():
+        return ticks_ms()
+except ImportError:
+    from time import monotonic
+    def now():
+        return int(monotonic() * 1000)
+
+TOP = 9            # field starts below the score line
+FW, FH = 126, 54   # field size in pixels inside the border
+DX = (1, 0, -1, 0) # right, down, left, up
+DY = (0, 1, 0, -1)
+ARROWS = {KEY_RIGHT: 0, KEY_DOWN: 1, KEY_LEFT: 2, KEY_UP: 3}
+SIZES = (2, 3, 4)
+
+
+class Game:
+    def __init__(self, blk, speed, hi):
+        self.b = blk
+        self.cols = FW // blk
+        self.rows = FH // blk
+        self.ox = 1 + (FW - self.cols * blk) // 2
+        self.oy = TOP + (FH - self.rows * blk) // 2
+        self.period = 1000 // speed
+        self.hi = hi
+        self.score = 0
+        self.grid = bytearray(self.cols * self.rows)
+        self.turns = []   # buffered turns, so quick taps are never lost
+        self.dir = 0
+        y = self.rows // 2
+        self.body = [(1, y), (2, y), (3, y), (4, y)]  # tail ... head
+        dclear(C_WHITE)
+        drect_border(0, TOP - 1, 127, 63, C_WHITE, 1, C_BLACK)
+        for x, y in self.body:
+            self.grid[y * self.cols + x] = 1
+            self.cell(x, y, 1)
+        self.food()
+        self.hud()
+        dupdate()
+
+    def cell(self, x, y, kind):
+        b = self.b
+        px = self.ox + x * b
+        py = self.oy + y * b
+        if kind == 0:
+            drect(px, py, px + b - 1, py + b - 1, C_WHITE)
+        elif kind == 1:
+            g = 1 if b &gt; 2 else 0   # 1px gap between segments when there is room
+            drect(px, py, px + b - 1 - g, py + b - 1 - g, C_BLACK)
+        elif b &gt; 2:
+            drect_border(px, py, px + b - 1, py + b - 1, C_WHITE, 1, C_BLACK)
+        else:
+            dpixel(px, py, C_BLACK)
+            dpixel(px + 1, py + 1, C_BLACK)
+
+    def hud(self):
+        drect(0, 0, 127, TOP - 2, C_WHITE)
+        dtext(1, 0, C_BLACK, "SCORE " + str(self.score))
+        dtext(84, 0, C_BLACK, "HI " + str(self.hi))
+
+    def food(self):
+        if len(self.body) &gt;= self.cols * self.rows:
+            self.fx = -1
+            return
+        while True:
+            x = randint(0, self.cols - 1)
+            y = randint(0, self.rows - 1)
+            if not self.grid[y * self.cols + x]:
+                self.fx, self.fy = x, y
+                self.grid[y * self.cols + x] = 2
+                self.cell(x, y, 2)
+                return
+
+    def redraw(self):
+        dclear(C_WHITE)
+        drect_border(0, TOP - 1, 127, 63, C_WHITE, 1, C_BLACK)
+        for x, y in self.body:
+            self.cell(x, y, 1)
+        if self.fx &gt;= 0:
+            self.cell(self.fx, self.fy, 2)
+        self.hud()
+        dupdate()
+
+    def key(self, k):
+        d = ARROWS.get(k)
+        if d is None or len(self.turns) &gt;= 2:
+            return
+        last = self.turns[-1] if self.turns else self.dir
+        if d != last and d != (last + 2) % 4:
+            self.turns.append(d)
+
+    def step(self):
+        # returns True while the snake is alive
+        if self.turns:
+            self.dir = self.turns.pop(0)
+        hx, hy = self.body[-1]
+        nx = hx + DX[self.dir]
+        ny = hy + DY[self.dir]
+        if nx &lt; 0 or ny &lt; 0 or nx &gt;= self.cols or ny &gt;= self.rows:
+            return False
+        g = self.grid[ny * self.cols + nx]
+        tx, ty = self.body[0]
+        if g == 1 and (nx, ny) != (tx, ty):
+            return False
+        if g == 2:
+            self.score += 1
+            if self.score &gt; self.hi:
+                self.hi = self.score
+            self.hud()
+        else:
+            # erase only the tail ...
+            self.body.pop(0)
+            self.grid[ty * self.cols + tx] = 0
+            self.cell(tx, ty, 0)
+        # ... and draw only the new head
+        self.body.append((nx, ny))
+        self.grid[ny * self.cols + nx] = 1
+        self.cell(nx, ny, 1)
+        if g == 2:
+            self.food()
+            if self.fx &lt; 0:
+                dupdate()
+                return False
+        dupdate()
+        return True
+
+
+def box(lines):
+    h = 10 * len(lines) + 4
+    y0 = 36 - h // 2
+    drect_border(14, y0, 113, y0 + h, C_WHITE, 1, C_BLACK)
+    for i, s in enumerate(lines):
+        dtext(19, y0 + 4 + 10 * i, C_BLACK, s)
+    dupdate()
+
+
+def wait_keys(keys):
+    clearevents()
+    while True:
+        ev = getkey()
+        if ev.key in keys:
+            return ev.key
+
+
+def menu(blk, speed):
+    while True:
+        dclear(C_WHITE)
+        dtext(46, 2, C_BLACK, "SNAKE")
+        dhline(11, C_BLACK)
+        dtext(4, 16, C_BLACK, "&lt; &gt; Block: " + str(blk) + "x" + str(blk))
+        dtext(4, 26, C_BLACK, "^ v Speed: " + str(speed) + "/s")
+        dtext(4, 40, C_BLACK, "EXE: start")
+        dtext(4, 50, C_BLACK, "EXIT: quit")
+        dupdate()
+        k = wait_keys((KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_EXE, KEY_EXIT))
+        i = SIZES.index(blk)
+        if k == KEY_LEFT:
+            blk = SIZES[max(0, i - 1)]
+        elif k == KEY_RIGHT:
+            blk = SIZES[min(len(SIZES) - 1, i + 1)]
+        elif k == KEY_UP:
+            speed = min(16, speed + 1)
+        elif k == KEY_DOWN:
+            speed = max(2, speed - 1)
+        elif k == KEY_EXE:
+            return blk, speed
+        else:
+            return None
+
+
+def play(blk, speed, hi):
+    g = Game(blk, speed, hi)
+    clearevents()
+    t = now() + g.period
+    while True:
+        # read every key event while waiting for the next move
+        while now() &lt; t:
+            ev = pollevent()
+            while ev.type != KEYEV_NONE:
+                if ev.type == KEYEV_DOWN:
+                    if ev.key == KEY_EXIT:
+                        box(["PAUSED", "EXE: resume", "EXIT: menu"])
+                        if wait_keys((KEY_EXE, KEY_EXIT)) == KEY_EXIT:
+                            return g.hi, False
+                        g.redraw()
+                        clearevents()
+                        t = now() + g.period
+                    else:
+                        g.key(ev.key)
+                ev = pollevent()
+        t += g.period
+        if not g.step():
+            won = g.fx &lt; 0
+            box(["BOARD FULL!" if won else "GAME OVER",
+                 "SCORE " + str(g.score), "EXE: again", "EXIT: menu"])
+            return g.hi, wait_keys((KEY_EXE, KEY_EXIT)) == KEY_EXE
+
+
+blk, speed, hi = 4, 6, 0
+while True:
+    choice = menu(blk, speed)
+    if choice is None:
+        break
+    blk, speed = choice
+    again = True
+    while again:
+        hi, again = play(blk, speed, hi)
+</pre>
+</div></div>
+
+<script>
+{
+const W=128,H=64,S=6;
+const cv=document.getElementById('lcd'),ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const BG='#c7cfbf',OFF='#bcc5b3',ON='#1b2216';
+const px=new Uint8Array(W*H);
+const FONT={'0':'111101101101111','1':'010110010010111','2':'111001111100111','3':'111001111001111','4':'101101111001001','5':'111100111001111','6':'111100111101111','7':'111001001010010','8':'111101111101111','9':'111101111001111','A':'010101111101101','C':'011100100100011','D':'110101101101110','E':'111100110100111','G':'011100101101011','H':'101101111101101','I':'111010010010111','M':'101111111101101','N':'110101101101101','O':'010101101101010','P':'110101110100100','R':'110101110101101','S':'011100010001110','T':'111010010010010','U':'101101101101111','V':'101101101101010','X':'101101010101101',':':'000010000010000','-':'000000111000000'};
+let blk=4,cols,rows,ox,oy,snake,dir,food,score=0,hi=0,state='idle',timer=null,moves=6,strict=false;
+const held=new Set();let lastPress=null,lagMode=false;
+try{const h=window.claude?.hot?.data;if(h&&h.hi)hi=h.hi}catch(e){}
+window.claude?.hot?.snapshot?.(()=>({hi}));
+function set(x,y,v){if(x>=0&&y>=0&&x<W&&y<H)px[y*W+x]=v}
+function text(x,y,s){for(const ch of s){const g=FONT[ch];if(g)for(let r=0;r<5;r++)for(let c=0;c<3;c++)if(g[r*3+c]==='1')set(x+c,y+r,1);x+=4}}
+function clearRect(x0,y0,x1,y1){for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)set(x,y,0)}
+function render(){
+  ctx.fillStyle=BG;ctx.fillRect(0,0,cv.width,cv.height);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){ctx.fillStyle=px[y*W+x]?ON:OFF;ctx.fillRect(x*S,y*S,S-1,S-1)}
+}
+function cell(cx,cy,kind){ // 0 erase, 1 body, 2 food
+  const x0=ox+cx*blk,y0=oy+cy*blk;
+  for(let j=0;j<blk;j++)for(let i=0;i<blk;i++){
+    let v=0;
+    if(kind===1)v=(blk<3||(i<blk-1&&j<blk-1))?1:0;
+    else if(kind===2)v=blk<3?((i+j)%2?0:1):((i===0||i===blk-1||j===0||j===blk-1)?1:0);
+    set(x0+i,y0+j,v);
+  }
+}
+function layout(){cols=Math.floor(126/blk);rows=Math.floor(54/blk);ox=1+Math.floor((126-cols*blk)/2);oy=9+Math.floor((54-rows*blk)/2);$('fdim').textContent=cols+'×'+rows;$('pxs').textContent=blk*blk*2;$('blkv').textContent=blk+'×'+blk+' px'}
+function hud(){clearRect(0,0,127,7);text(1,1,'SCORE '+score);const h='HI '+hi;text(127-h.length*4,1,h)}
+function frame(){px.fill(0);for(let x=0;x<W;x++){set(x,8,1);set(x,63,1)}for(let y=8;y<H;y++){set(0,y,1);set(127,y,1)}}
+function occupied(x,y){return snake.some(s=>s[0]===x&&s[1]===y)}
+function placeFood(){if(snake.length>=cols*rows){food=null;return}do{food=[Math.floor(Math.random()*cols),Math.floor(Math.random()*rows)]}while(occupied(food[0],food[1]));cell(food[0],food[1],2)}
+function newGame(){
+  layout();frame();score=0;dir=0;nextDir=0;
+  const y=Math.floor(rows/2);snake=[];for(let i=0;i<4;i++)snake.push([1+i,y]);turns=[];
+  snake.forEach(s=>cell(s[0],s[1],1));placeFood();hud();render();
+}
+let nextDir=0,turns=[];
+const DX=[1,0,-1,0],DY=[0,1,0,-1];
+function poll(){ // what Getkey would return at this instant
+  let d=null;
+  if(strict){if(lastPress&&held.has(lastPress.k))d=lastPress.d;else for(const k of held)d=KEYDIR[k]??d}
+  else if(lastPress)d=lastPress.d;
+  lastPress=strict?lastPress:null;
+  return d;
+}
+function step(){
+  if(strict){const d=poll();if(d!=null&&d!==(dir+2)%4)dir=d}else if(turns.length)dir=turns.shift();
+  const h=snake[snake.length-1],nx=h[0]+DX[dir],ny=h[1]+DY[dir];
+  const eat=food&&nx===food[0]&&ny===food[1];
+  const tail=snake[0];
+  if(nx<0||ny<0||nx>=cols||ny>=rows||snake.some((s,i)=>(i>0||eat)&&s[0]===nx&&s[1]===ny))return over();
+  if(!eat){snake.shift();cell(tail[0],tail[1],0)}
+  snake.push([nx,ny]);cell(nx,ny,1);
+  if(eat){score++;if(score>hi)hi=score;hud();placeFood();if(!food)return over(true)}
+  render();
+}
+function over(win){
+  stop();state='over';
+  clearRect(26,24,101,46);
+  for(let x=26;x<=101;x++){set(x,24,1);set(x,46,1)}for(let y=24;y<=46;y++){set(26,y,1);set(101,y,1)}
+  text(win?50:46,28,win?'MAX!':'GAME OVER');text(38,37,'EXE: AGAIN');render();
+  $('st').textContent=win?'Board full!':'Crashed. Score '+score;
+}
+function tick(){step()}
+function stop(){clearInterval(timer);timer=null}
+function go(){stop();timer=setInterval(tick,1000/moves)}
+function start(){newGame();state='play';$('st').textContent='Playing';go()}
+function pause(){if(state==='play'){stop();state='pause';$('st').textContent='Paused: EXIT to resume'}else if(state==='pause'){state='play';$('st').textContent='Playing';go()}}
+function demo(){ // a posed moment before the first game
+  layout();frame();score=7;dir=0;
+  const path=[[3,9],[4,9],[5,9],[6,9],[7,9],[8,9],[8,8],[8,7],[8,6],[9,6],[10,6],[11,6],[12,6],[13,6],[14,6]].map(([x,y])=>[Math.min(x,cols-1),Math.min(y,rows-1)]);
+  snake=path;snake.forEach(s=>cell(s[0],s[1],1));food=[Math.min(20,cols-2),Math.min(6,rows-1)];cell(food[0],food[1],2);
+  hud();clearRect(40,46,90,54);text(44,48,'PRESS EXE');render();score=0;
+}
+const KEYDIR={ArrowRight:0,ArrowDown:1,ArrowLeft:2,ArrowUp:3,d:0,s:1,a:2,w:3,D:0,S:1,A:2,W:3,pad0:0,pad1:1,pad2:2,pad3:3};
+function press(k){if(KEYDIR[k]==null)return;held.add(k);lastPress={k,d:KEYDIR[k]};if(!strict&&state==='play'&&turns.length<2){const d=KEYDIR[k],last=turns.length?turns[turns.length-1]:dir;if(d!==last&&d!==(last+2)%4)turns.push(d)}if(state==='idle'||state==='over')start()}
+function release(k){held.delete(k)}
+addEventListener('keydown',e=>{
+  if(e.target.closest('input,button')&&e.key===' ')return;
+  if(KEYDIR[e.key]!=null){e.preventDefault();if(!e.repeat)press(e.key)}
+  else if(e.key==='Enter'){e.preventDefault();start()}
+  else if(e.key==='Escape'||e.key==='p'||e.key==='P'){e.preventDefault();pause()}
+});
+addEventListener('keyup',e=>release(e.key));
+addEventListener('blur',()=>held.clear());
+document.querySelectorAll('.pad button').forEach(b=>{
+  const k='pad'+b.dataset.d;
+  b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);b.classList.add('on');press(k)});
+  const up=()=>{b.classList.remove('on');release(k)};
+  b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);
+});
+$('exe').onclick=start;$('exit').onclick=pause;
+function setSpeed(v){moves=+v;$('spd').value=v;$('spdv').textContent=v;document.querySelectorAll('#presets button').forEach(b=>b.classList.toggle('sel',+b.dataset.v===moves));if(timer)go()}
+$('spd').oninput=e=>setSpeed(e.target.value);
+document.querySelectorAll('#presets button').forEach(b=>b.onclick=()=>setSpeed(b.dataset.v));
+document.querySelectorAll('#blocks button').forEach(b=>b.onclick=()=>{blk=+b.dataset.v;document.querySelectorAll('#blocks button').forEach(x=>x.classList.toggle('sel',x===b));stop();state='idle';demo();$('st').textContent='Press EXE'});
+$('strict').onchange=e=>{strict=e.target.checked;turns=[]};
+demo();
+$('copy').onclick=async e=>{try{await navigator.clipboard.writeText($('src').textContent);e.target.textContent='Copied'}catch(_){e.target.textContent='Select the code to copy'}setTimeout(()=>e.target.textContent='Copy code',1800)};
+}
+</script>
