@@ -8,8 +8,8 @@ Stock Casio Python can't read keys in real time, so run it from **PythonExtra**,
 
 ## Controls
 
-- Menu: LEFT/RIGHT block size (2x2, 3x3, 4x4), UP/DOWN speed (2-16 moves per second), EXE start, EXIT quit.
-- Game: arrows steer, EXIT pauses. After a crash, EXE plays again and EXIT returns to the menu.
+- Menu: LEFT/RIGHT block size (2x2, 3x3, 4x4), UP/DOWN speed (1-16 moves per second), EXE start, EXIT quit.
+- Game: arrows or 8/4/6/2 steer, EXIT pauses. After a crash, EXE plays again and EXIT returns to the menu.
 
 ## Snake Duel (`duel.py`)
 
@@ -19,7 +19,7 @@ You against a CPU snake, racing for fruit until a countdown runs out. The higher
 - Dying resets that snake's score to 0 and respawns it at starting length on its own side; the game carries on.
 - The CPU avoids squares holding a wall or snake, then steps one square closer to the nearest fruit. It never plans further ahead. Its level (1-5) is the chance of a smart move each step (60-100%); otherwise it moves at random.
 - Menu: UP/DOWN choose a setting, LEFT/RIGHT change it, EXE start, EXIT quit. Settings: block size, speed, number of fruits shown, AI level, time (30-180 s).
-- Game: arrows steer, EXIT pauses. After time up, EXE plays again and EXIT returns to the menu.
+- Game: arrows or 8/4/6/2 steer, EXIT pauses. After time up, EXE plays again and EXIT returns to the menu.
 
 ## Installing
 

@@ -2,7 +2,7 @@
 # Real-time arrows via the gint module.
 # Menu: LEFT/RIGHT block size, UP/DOWN speed,
 #       EXE start, EXIT quit.
-# In game: arrows steer, EXIT pauses.
+# In game: arrows or 8/4/6/2 steer, EXIT pauses.
 from gint import *
 from random import randint
 try:
@@ -18,7 +18,10 @@ TOP = 9            # field starts below the score line
 FW, FH = 126, 54   # field size in pixels inside the border
 DX = (1, 0, -1, 0) # right, down, left, up
 DY = (0, 1, 0, -1)
-ARROWS = {KEY_RIGHT: 0, KEY_DOWN: 1, KEY_LEFT: 2, KEY_UP: 3}
+# arrows, or the number pad: 6 right, 2 down, 4 left, 8 up
+ARROWS = {KEY_RIGHT: 0, KEY_DOWN: 1, KEY_LEFT: 2, KEY_UP: 3,
+          KEY_6: 0, KEY_2: 1, KEY_4: 2, KEY_8: 3}
+KEYS = ((KEY_RIGHT, KEY_6), (KEY_DOWN, KEY_2), (KEY_LEFT, KEY_4), (KEY_UP, KEY_8))
 SIZES = (2, 3, 4)
 
 
@@ -33,7 +36,7 @@ class Game:
         self.hi = hi
         self.score = 0
         self.grid = bytearray(self.cols * self.rows)
-        self.turns = []   # the next turn (latest press only)
+        self.turns = []   # queued turns (up to 2)
         self.dir = 0
         y = self.rows // 2
         self.body = [(1, y), (2, y), (3, y), (4, y)]  # tail ... head
@@ -90,10 +93,18 @@ class Game:
         dupdate()
 
     def key(self, k):
-        # only the latest press counts; nothing is queued for later moves
+        # queue up to 2 turns so quick taps aren't lost. Presses that repeat
+        # or reverse the planned direction are ignored, so they can't cancel
+        # a turn. A 2nd turn only counts once the 1st key is released, so a
+        # brushed neighbouring arrow doesn't add a surprise turn.
         d = ARROWS.get(k)
-        if d is not None and d != (self.dir + 2) % 4:
-            self.turns = [d]
+        if d is None or len(self.turns) >= 2:
+            return
+        if self.turns and keydown_any(*KEYS[self.turns[-1]]):
+            return
+        last = self.turns[-1] if self.turns else self.dir
+        if d != last and d != (last + 2) % 4:
+            self.turns.append(d)
 
     def step(self):
         # returns True while the snake is alive
@@ -158,7 +169,9 @@ def menu(blk, speed):
         dtext(4, 40, C_BLACK, "EXE: start")
         dtext(4, 50, C_BLACK, "EXIT: quit")
         dupdate()
-        k = wait_keys((KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_EXE, KEY_EXIT))
+        k = wait_keys(tuple(ARROWS) + (KEY_EXE, KEY_EXIT))
+        if k in ARROWS:
+            k = KEYS[ARROWS[k]][0]   # 8/2/4/6 act like the arrows
         i = SIZES.index(blk)
         if k == KEY_LEFT:
             blk = SIZES[max(0, i - 1)]
@@ -167,7 +180,7 @@ def menu(blk, speed):
         elif k == KEY_UP:
             speed = min(16, speed + 1)
         elif k == KEY_DOWN:
-            speed = max(2, speed - 1)
+            speed = max(1, speed - 1)
         elif k == KEY_EXE:
             return blk, speed
         else:
@@ -204,7 +217,7 @@ def play(blk, speed, hi):
             return g.hi, wait_keys((KEY_EXE, KEY_EXIT)) == KEY_EXE
 
 
-blk, speed, hi = 4, 6, 0
+blk, speed, hi = 4, 4, 0
 while True:
     choice = menu(blk, speed)
     if choice is None:

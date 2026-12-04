@@ -81,7 +81,7 @@ kbd{font:600 13px Inter;border:1px solid var(--line);border-bottom-width:2px;bor
       <div class="kt">
         <span><kbd>&uarr;</kbd> <kbd>&darr;</kbd></span><span>Menu: choose a setting</span>
         <span><kbd>&larr;</kbd> <kbd>&rarr;</kbd></span><span>Menu: change it</span>
-        <span><kbd>Arrows</kbd></span><span>Game: steer (also <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>)</span>
+        <span><kbd>Arrows</kbd></span><span>Game: steer (also <kbd>8</kbd><kbd>4</kbd><kbd>6</kbd><kbd>2</kbd> as on the calculator, or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>)</span>
         <span><kbd>Enter</kbd></span><span>EXE: open menu, start, resume, play again</span>
         <span><kbd>Esc</kbd></span><span>EXIT: pause, then back to the menu</span>
       </div>
@@ -131,11 +131,11 @@ function render(){ctx.fillStyle=BG;ctx.fillRect(0,0,cv.width,cv.height);for(let 
 // ---- settings (same order and ranges as the calculator menu) ----
 const OPTS=[
   {k:'blk',name:'BLOCK',vals:[2,3,4],fmt:v=>v+'X'+v},
-  {k:'speed',name:'SPEED',vals:[2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],fmt:v=>v+'/S'},
+  {k:'speed',name:'SPEED',vals:[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],fmt:v=>v+'/S'},
   {k:'fruit',name:'FRUIT',vals:[1,2,3,4,5],fmt:v=>''+v},
   {k:'ai',name:'AI',vals:[1,2,3,4,5],fmt:v=>v+'/5'},
   {k:'time',name:'TIME',vals:[30,60,90,120,180],fmt:v=>v+'S'}];
-const CFG={blk:4,speed:6,fruit:3,ai:3,time:90};
+const CFG={blk:4,speed:4,fruit:3,ai:3,time:90};
 const SMART=[0,.6,.7,.8,.9,1];
 let row=0,mode='demo';
 
@@ -249,23 +249,28 @@ function demo(){ // a posed moment before the first game
 }
 
 // ---- keys ----
-const KEYDIR={ArrowRight:0,ArrowDown:1,ArrowLeft:2,ArrowUp:3,d:0,s:1,a:2,w:3,D:0,S:1,A:2,W:3};
+const heldD=new Set();
+const KEYDIR={ArrowRight:0,ArrowDown:1,ArrowLeft:2,ArrowUp:3,d:0,s:1,a:2,w:3,D:0,S:1,A:2,W:3,'6':0,'2':1,'4':2,'8':3};
 function arrow(d){
   if(mode==='menu')return menuKey(d);
   if(mode!=='play')return;
-  const P=snakes[0];
-  if(d!==(P.dir+2)%4)P.turns=[d];
+  const P=snakes[0];if(P.turns.length>=2)return;
+  if(P.turns.length&&heldD.has(P.turns[P.turns.length-1]))return; // 2nd turn only after the 1st key is released
+  const last=P.turns.length?P.turns[P.turns.length-1]:P.dir;
+  if(d!==last&&d!==(last+2)%4)P.turns.push(d);
 }
 function exe(){if(mode==='demo')menu();else if(mode==='menu')start();else if(mode==='pause')resume();else if(mode==='over')start()}
 function exit(){if(mode==='play')pause();else if(mode==='pause'||mode==='over')menu();else if(mode==='menu')demo()}
 addEventListener('keydown',e=>{
-  if(KEYDIR[e.key]!=null){e.preventDefault();if(!e.repeat||mode==='menu')arrow(KEYDIR[e.key])}
+  if(KEYDIR[e.key]!=null){e.preventDefault();if(!e.repeat||mode==='menu')arrow(KEYDIR[e.key]);heldD.add(KEYDIR[e.key])}
   else if(e.key==='Enter'){e.preventDefault();exe()}
   else if(e.key==='Escape'){e.preventDefault();exit()}
 });
+addEventListener('keyup',e=>{if(KEYDIR[e.key]!=null)heldD.delete(KEYDIR[e.key])});
+addEventListener('blur',()=>heldD.clear());
 document.querySelectorAll('.pad button').forEach(btn=>{
-  btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.classList.add('on');arrow(+btn.dataset.d)});
-  const up=()=>btn.classList.remove('on');btn.addEventListener('pointerup',up);btn.addEventListener('pointercancel',up);btn.addEventListener('pointerleave',up);
+  btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.classList.add('on');arrow(+btn.dataset.d);heldD.add(+btn.dataset.d)});
+  const up=()=>{btn.classList.remove('on');heldD.delete(+btn.dataset.d)};btn.addEventListener('pointerup',up);btn.addEventListener('pointercancel',up);btn.addEventListener('pointerleave',up);
 });
 $('exe').onclick=exe;$('exit').onclick=exit;
 // legend swatches at 4x4

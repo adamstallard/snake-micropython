@@ -86,7 +86,7 @@ pre{overflow-x:auto;background:#0e1730;color:#dfe6f5;border-radius:12px;padding:
     <div class="panel">
       <h2>Keys</h2>
       <div class="kt">
-        <span><kbd>&larr;</kbd> <kbd>&uarr;</kbd> <kbd>&rarr;</kbd> <kbd>&darr;</kbd></span><span>Steer (also <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>)</span>
+        <span><kbd>&larr;</kbd> <kbd>&uarr;</kbd> <kbd>&rarr;</kbd> <kbd>&darr;</kbd></span><span>Steer (also <kbd>8</kbd><kbd>4</kbd><kbd>6</kbd><kbd>2</kbd> as on the calculator, or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>)</span>
         <span><kbd>Enter</kbd></span><span>EXE: start or restart</span>
         <span><kbd>Esc</kbd> <kbd>P</kbd></span><span>EXIT: pause and resume</span>
       </div>
@@ -95,9 +95,9 @@ pre{overflow-x:auto;background:#0e1730;color:#dfe6f5;border-radius:12px;padding:
     <div class="panel">
       <h2>Calculator settings</h2>
       <div class="row">
-        <div class="lab"><label for="spd">Moves per second</label><output id="spdv">6</output></div>
-        <input type="range" id="spd" min="2" max="16" step="1" value="6">
-        <div class="seg" id="presets"><button data-v="3">Slow 3</button><button data-v="6" class="sel">Middle guess 6</button><button data-v="10">Fast 10</button></div>
+        <div class="lab"><label for="spd">Moves per second</label><output id="spdv">4</output></div>
+        <input type="range" id="spd" min="1" max="16" step="1" value="4">
+        <div class="seg" id="presets"><button data-v="2">Slow 2</button><button data-v="4" class="sel">Normal 4</button><button data-v="8">Fast 8</button></div>
         <p class="hint">Set this to 60 &divide; the seconds your speed test takes.</p>
       </div>
       <div class="row">
@@ -105,7 +105,7 @@ pre{overflow-x:auto;background:#0e1730;color:#dfe6f5;border-radius:12px;padding:
         <div class="seg" id="blocks"><button data-v="2">2&times;2</button><button data-v="3">3&times;3</button><button data-v="4" class="sel">4&times;4</button></div>
       </div>
       <div class="row">
-        <label class="chk"><input type="checkbox" id="strict"><span><b>Casio Basic Getkey</b><br><span class="hint">Off: the latest press before each move counts, as in the PythonExtra version. On: a key counts only if it is still held when the program checks once per move, so quick taps can be missed, as in Casio Basic.</span></span></label>
+        <label class="chk"><input type="checkbox" id="strict"><span><b>Casio Basic Getkey</b><br><span class="hint">Off: presses are queued (up to 2 turns), as in the PythonExtra version. On: a key counts only if it is still held when the program checks once per move, so quick taps can be missed, as in Casio Basic.</span></span></label>
       </div>
     </div>
   </div>
@@ -114,12 +114,12 @@ pre{overflow-x:auto;background:#0e1730;color:#dfe6f5;border-radius:12px;padding:
 
 <div class="band" style="padding-top:0"><div class="wrap">
   <div class="codehead"><h2 style="margin:0">snake.py for PythonExtra</h2><button class="copy" id="copy">Copy code</button></div>
-  <p class="hint" style="margin:0 0 12px">Copy to the calculator over USB, then open it from PythonExtra. Menu: &larr; &rarr; block size, &uarr; &darr; speed, EXE start, EXIT quit.</p>
+  <p class="hint" style="margin:0 0 12px">Copy to the calculator over USB, then open it from PythonExtra. Menu: &larr; &rarr; block size, &uarr; &darr; speed, EXE start, EXIT quit. In game, the arrows or 8/4/6/2 steer.</p>
   <pre id="src"># SNAKE for PythonExtra (fx-9750GIII / fx-9860GIII)
 # Real-time arrows via the gint module.
 # Menu: LEFT/RIGHT block size, UP/DOWN speed,
 #       EXE start, EXIT quit.
-# In game: arrows steer, EXIT pauses.
+# In game: arrows or 8/4/6/2 steer, EXIT pauses.
 from gint import *
 from random import randint
 try:
@@ -135,7 +135,10 @@ TOP = 9            # field starts below the score line
 FW, FH = 126, 54   # field size in pixels inside the border
 DX = (1, 0, -1, 0) # right, down, left, up
 DY = (0, 1, 0, -1)
-ARROWS = {KEY_RIGHT: 0, KEY_DOWN: 1, KEY_LEFT: 2, KEY_UP: 3}
+# arrows, or the number pad: 6 right, 2 down, 4 left, 8 up
+ARROWS = {KEY_RIGHT: 0, KEY_DOWN: 1, KEY_LEFT: 2, KEY_UP: 3,
+          KEY_6: 0, KEY_2: 1, KEY_4: 2, KEY_8: 3}
+KEYS = ((KEY_RIGHT, KEY_6), (KEY_DOWN, KEY_2), (KEY_LEFT, KEY_4), (KEY_UP, KEY_8))
 SIZES = (2, 3, 4)
 
 
@@ -150,7 +153,7 @@ class Game:
         self.hi = hi
         self.score = 0
         self.grid = bytearray(self.cols * self.rows)
-        self.turns = []   # the next turn (latest press only)
+        self.turns = []   # queued turns (up to 2)
         self.dir = 0
         y = self.rows // 2
         self.body = [(1, y), (2, y), (3, y), (4, y)]  # tail ... head
@@ -207,10 +210,18 @@ class Game:
         dupdate()
 
     def key(self, k):
-        # only the latest press counts; nothing is queued for later moves
+        # queue up to 2 turns so quick taps aren't lost. Presses that repeat
+        # or reverse the planned direction are ignored, so they can't cancel
+        # a turn. A 2nd turn only counts once the 1st key is released, so a
+        # brushed neighbouring arrow doesn't add a surprise turn.
         d = ARROWS.get(k)
-        if d is not None and d != (self.dir + 2) % 4:
-            self.turns = [d]
+        if d is None or len(self.turns) &gt;= 2:
+            return
+        if self.turns and keydown_any(*KEYS[self.turns[-1]]):
+            return
+        last = self.turns[-1] if self.turns else self.dir
+        if d != last and d != (last + 2) % 4:
+            self.turns.append(d)
 
     def step(self):
         # returns True while the snake is alive
@@ -275,7 +286,9 @@ def menu(blk, speed):
         dtext(4, 40, C_BLACK, "EXE: start")
         dtext(4, 50, C_BLACK, "EXIT: quit")
         dupdate()
-        k = wait_keys((KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_EXE, KEY_EXIT))
+        k = wait_keys(tuple(ARROWS) + (KEY_EXE, KEY_EXIT))
+        if k in ARROWS:
+            k = KEYS[ARROWS[k]][0]   # 8/2/4/6 act like the arrows
         i = SIZES.index(blk)
         if k == KEY_LEFT:
             blk = SIZES[max(0, i - 1)]
@@ -284,7 +297,7 @@ def menu(blk, speed):
         elif k == KEY_UP:
             speed = min(16, speed + 1)
         elif k == KEY_DOWN:
-            speed = max(2, speed - 1)
+            speed = max(1, speed - 1)
         elif k == KEY_EXE:
             return blk, speed
         else:
@@ -321,7 +334,7 @@ def play(blk, speed, hi):
             return g.hi, wait_keys((KEY_EXE, KEY_EXIT)) == KEY_EXE
 
 
-blk, speed, hi = 4, 6, 0
+blk, speed, hi = 4, 4, 0
 while True:
     choice = menu(blk, speed)
     if choice is None:
@@ -341,7 +354,7 @@ const $=id=>document.getElementById(id);
 const BG='#c7cfbf',OFF='#bcc5b3',ON='#1b2216';
 const px=new Uint8Array(W*H);
 const FONT={'0':'111101101101111','1':'010110010010111','2':'111001111100111','3':'111001111001111','4':'101101111001001','5':'111100111001111','6':'111100111101111','7':'111001001010010','8':'111101111101111','9':'111101111001111','A':'010101111101101','C':'011100100100011','D':'110101101101110','E':'111100110100111','G':'011100101101011','H':'101101111101101','I':'111010010010111','M':'101111111101101','N':'110101101101101','O':'010101101101010','P':'110101110100100','R':'110101110101101','S':'011100010001110','T':'111010010010010','U':'101101101101111','V':'101101101101010','X':'101101010101101',':':'000010000010000','-':'000000111000000'};
-let blk=4,cols,rows,ox,oy,snake,dir,food,score=0,hi=0,state='idle',timer=null,moves=6,strict=false;
+let blk=4,cols,rows,ox,oy,snake,dir,food,score=0,hi=0,state='idle',timer=null,moves=4,strict=false;
 const held=new Set();let lastPress=null,lagMode=false;
 try{const h=window.claude?.hot?.data;if(h&&h.hi)hi=h.hi}catch(e){}
 window.claude?.hot?.snapshot?.(()=>({hi}));
@@ -409,8 +422,8 @@ function demo(){ // a posed moment before the first game
   snake=path;snake.forEach(s=>cell(s[0],s[1],1));food=[Math.min(20,cols-2),Math.min(6,rows-1)];cell(food[0],food[1],2);
   hud();clearRect(40,46,90,54);text(44,48,'PRESS EXE');render();score=0;
 }
-const KEYDIR={ArrowRight:0,ArrowDown:1,ArrowLeft:2,ArrowUp:3,d:0,s:1,a:2,w:3,D:0,S:1,A:2,W:3,pad0:0,pad1:1,pad2:2,pad3:3};
-function press(k){if(KEYDIR[k]==null)return;held.add(k);lastPress={k,d:KEYDIR[k]};if(!strict&&state==='play'){const d=KEYDIR[k];if(d!==(dir+2)%4)turns=[d]}if(state==='idle'||state==='over')start()}
+const KEYDIR={ArrowRight:0,ArrowDown:1,ArrowLeft:2,ArrowUp:3,d:0,s:1,a:2,w:3,D:0,S:1,A:2,W:3,'6':0,'2':1,'4':2,'8':3,pad0:0,pad1:1,pad2:2,pad3:3};
+function press(k){if(KEYDIR[k]==null)return;held.add(k);lastPress={k,d:KEYDIR[k]};if(!strict&&state==='play'&&turns.length<2){const d=KEYDIR[k],last=turns.length?turns[turns.length-1]:dir;const lastHeld=turns.length&&[...held].some(h=>h!==k&&KEYDIR[h]===last);if(!lastHeld&&d!==last&&d!==(last+2)%4)turns.push(d)}if(state==='idle'||state==='over')start()}
 function release(k){held.delete(k)}
 addEventListener('keydown',e=>{
   if(e.target.closest('input,button')&&e.key===' ')return;

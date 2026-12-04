@@ -1,7 +1,7 @@
 # SNAKE DUEL for PythonExtra (fx-9750GIII / fx-9860GIII)
 # You vs a CPU snake. Highest score when the clock hits 0:00 wins.
 # Menu: UP/DOWN choose, LEFT/RIGHT change, EXE start, EXIT quit.
-# Game: arrows steer, EXIT pauses.
+# Game: arrows or 8/4/6/2 steer, EXIT pauses.
 from gint import *
 from random import randint
 try:
@@ -17,13 +17,16 @@ TOP = 9            # field starts below the score line
 FW, FH = 126, 54   # field size in pixels inside the border
 DX = (1, 0, -1, 0) # right, down, left, up
 DY = (0, 1, 0, -1)
-ARROWS = {KEY_RIGHT: 0, KEY_DOWN: 1, KEY_LEFT: 2, KEY_UP: 3}
+# arrows, or the number pad: 6 right, 2 down, 4 left, 8 up
+ARROWS = {KEY_RIGHT: 0, KEY_DOWN: 1, KEY_LEFT: 2, KEY_UP: 3,
+          KEY_6: 0, KEY_2: 1, KEY_4: 2, KEY_8: 3}
+KEYS = ((KEY_RIGHT, KEY_6), (KEY_DOWN, KEY_2), (KEY_LEFT, KEY_4), (KEY_UP, KEY_8))
 EMPTY, YOU, CPU, FRUIT = 0, 1, 2, 3
 SMART = (0, 60, 70, 80, 90, 100)   # AI level -> % chance of a smart move
 
 # menu: (label, key, allowed values)
 OPTS = (("BLOCK", "blk", (2, 3, 4)),
-        ("SPEED", "speed", tuple(range(2, 17))),
+        ("SPEED", "speed", tuple(range(1, 17))),
         ("FRUIT", "fruit", (1, 2, 3, 4, 5)),
         ("AI", "ai", (1, 2, 3, 4, 5)),
         ("TIME", "time", (30, 60, 90, 120, 180)))
@@ -205,11 +208,19 @@ class Duel:
         return a.dir if a.dir in safe else safe[randint(0, len(safe) - 1)]
 
     def key(self, k):
-        # only the latest press counts; nothing is queued for later moves
+        # queue up to 2 turns so quick taps aren't lost. Presses that repeat
+        # or reverse the planned direction are ignored, so they can't cancel
+        # a turn. A 2nd turn only counts once the 1st key is released, so a
+        # brushed neighbouring arrow doesn't add a surprise turn.
         d = ARROWS.get(k)
         sn = self.you
-        if d is not None and d != (sn.dir + 2) % 4:
-            sn.turns = [d]
+        if d is None or len(sn.turns) >= 2:
+            return
+        if sn.turns and keydown_any(*KEYS[sn.turns[-1]]):
+            return
+        last = sn.turns[-1] if sn.turns else sn.dir
+        if d != last and d != (last + 2) % 4:
+            sn.turns.append(d)
 
     # ---- one step for both snakes ----
     def step(self):
@@ -308,7 +319,9 @@ def menu(cfg):
         dtext(2, 56, C_BLACK, "EXE: start")
         dtext_opt(126, 56, C_BLACK, C_NONE, DTEXT_RIGHT, DTEXT_TOP, "EXIT: quit", -1)
         dupdate()
-        k = wait_keys((KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_EXE, KEY_EXIT))
+        k = wait_keys(tuple(ARROWS) + (KEY_EXE, KEY_EXIT))
+        if k in ARROWS:
+            k = KEYS[ARROWS[k]][0]   # 8/2/4/6 act like the arrows
         if k == KEY_UP:
             row = (row - 1) % len(OPTS)
         elif k == KEY_DOWN:
@@ -362,7 +375,7 @@ def play(cfg):
             return wait_keys((KEY_EXE, KEY_EXIT)) == KEY_EXE
 
 
-cfg = {"blk": 4, "speed": 6, "fruit": 3, "ai": 3, "time": 90}
+cfg = {"blk": 4, "speed": 4, "fruit": 3, "ai": 3, "time": 90}
 while menu(cfg):
     while play(cfg):
         pass
