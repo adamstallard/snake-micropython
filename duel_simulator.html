@@ -253,9 +253,8 @@ const KEYDIR={ArrowRight:0,ArrowDown:1,ArrowLeft:2,ArrowUp:3,d:0,s:1,a:2,w:3,D:0
 function arrow(d){
   if(mode==='menu')return menuKey(d);
   if(mode!=='play')return;
-  const P=snakes[0];if(P.turns.length>=2)return;
-  const last=P.turns.length?P.turns[P.turns.length-1]:P.dir;
-  if(d!==last&&d!==(last+2)%4)P.turns.push(d);
+  const P=snakes[0];
+  if(d!==(P.dir+2)%4)P.turns=[d];
 }
 function exe(){if(mode==='demo')menu();else if(mode==='menu')start();else if(mode==='pause')resume();else if(mode==='over')start()}
 function exit(){if(mode==='play')pause();else if(mode==='pause'||mode==='over')menu();else if(mode==='menu')demo()}

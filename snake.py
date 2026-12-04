@@ -33,7 +33,7 @@ class Game:
         self.hi = hi
         self.score = 0
         self.grid = bytearray(self.cols * self.rows)
-        self.turns = []   # buffered turns, so quick taps are never lost
+        self.turns = []   # the next turn (latest press only)
         self.dir = 0
         y = self.rows // 2
         self.body = [(1, y), (2, y), (3, y), (4, y)]  # tail ... head
@@ -90,12 +90,10 @@ class Game:
         dupdate()
 
     def key(self, k):
+        # only the latest press counts; nothing is queued for later moves
         d = ARROWS.get(k)
-        if d is None or len(self.turns) >= 2:
-            return
-        last = self.turns[-1] if self.turns else self.dir
-        if d != last and d != (last + 2) % 4:
-            self.turns.append(d)
+        if d is not None and d != (self.dir + 2) % 4:
+            self.turns = [d]
 
     def step(self):
         # returns True while the snake is alive
@@ -197,6 +195,8 @@ def play(blk, speed, hi):
                         g.key(ev.key)
                 ev = pollevent()
         t += g.period
+        if t <= now():
+            t = now() + g.period   # fell behind: skip ahead, never rush extra moves
         if not g.step():
             won = g.fx < 0
             box(["BOARD FULL!" if won else "GAME OVER",

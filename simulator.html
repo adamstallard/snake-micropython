@@ -105,7 +105,7 @@ pre{overflow-x:auto;background:#0e1730;color:#dfe6f5;border-radius:12px;padding:
         <div class="seg" id="blocks"><button data-v="2">2&times;2</button><button data-v="3">3&times;3</button><button data-v="4" class="sel">4&times;4</button></div>
       </div>
       <div class="row">
-        <label class="chk"><input type="checkbox" id="strict"><span><b>Casio Basic Getkey</b><br><span class="hint">Off: every press is queued, as in the PythonExtra version. On: a key counts only if it is still held when the program checks once per move, so quick taps can be missed, as in Casio Basic.</span></span></label>
+        <label class="chk"><input type="checkbox" id="strict"><span><b>Casio Basic Getkey</b><br><span class="hint">Off: the latest press before each move counts, as in the PythonExtra version. On: a key counts only if it is still held when the program checks once per move, so quick taps can be missed, as in Casio Basic.</span></span></label>
       </div>
     </div>
   </div>
@@ -150,7 +150,7 @@ class Game:
         self.hi = hi
         self.score = 0
         self.grid = bytearray(self.cols * self.rows)
-        self.turns = []   # buffered turns, so quick taps are never lost
+        self.turns = []   # the next turn (latest press only)
         self.dir = 0
         y = self.rows // 2
         self.body = [(1, y), (2, y), (3, y), (4, y)]  # tail ... head
@@ -207,12 +207,10 @@ class Game:
         dupdate()
 
     def key(self, k):
+        # only the latest press counts; nothing is queued for later moves
         d = ARROWS.get(k)
-        if d is None or len(self.turns) &gt;= 2:
-            return
-        last = self.turns[-1] if self.turns else self.dir
-        if d != last and d != (last + 2) % 4:
-            self.turns.append(d)
+        if d is not None and d != (self.dir + 2) % 4:
+            self.turns = [d]
 
     def step(self):
         # returns True while the snake is alive
@@ -314,6 +312,8 @@ def play(blk, speed, hi):
                         g.key(ev.key)
                 ev = pollevent()
         t += g.period
+        if t &lt;= now():
+            t = now() + g.period   # fell behind: skip ahead, never rush extra moves
         if not g.step():
             won = g.fx &lt; 0
             box(["BOARD FULL!" if won else "GAME OVER",
@@ -410,7 +410,7 @@ function demo(){ // a posed moment before the first game
   hud();clearRect(40,46,90,54);text(44,48,'PRESS EXE');render();score=0;
 }
 const KEYDIR={ArrowRight:0,ArrowDown:1,ArrowLeft:2,ArrowUp:3,d:0,s:1,a:2,w:3,D:0,S:1,A:2,W:3,pad0:0,pad1:1,pad2:2,pad3:3};
-function press(k){if(KEYDIR[k]==null)return;held.add(k);lastPress={k,d:KEYDIR[k]};if(!strict&&state==='play'&&turns.length<2){const d=KEYDIR[k],last=turns.length?turns[turns.length-1]:dir;if(d!==last&&d!==(last+2)%4)turns.push(d)}if(state==='idle'||state==='over')start()}
+function press(k){if(KEYDIR[k]==null)return;held.add(k);lastPress={k,d:KEYDIR[k]};if(!strict&&state==='play'){const d=KEYDIR[k];if(d!==(dir+2)%4)turns=[d]}if(state==='idle'||state==='over')start()}
 function release(k){held.delete(k)}
 addEventListener('keydown',e=>{
   if(e.target.closest('input,button')&&e.key===' ')return;

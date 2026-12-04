@@ -205,13 +205,11 @@ class Duel:
         return a.dir if a.dir in safe else safe[randint(0, len(safe) - 1)]
 
     def key(self, k):
+        # only the latest press counts; nothing is queued for later moves
         d = ARROWS.get(k)
         sn = self.you
-        if d is None or len(sn.turns) >= 2:
-            return
-        last = sn.turns[-1] if sn.turns else sn.dir
-        if d != last and d != (last + 2) % 4:
-            sn.turns.append(d)
+        if d is not None and d != (sn.dir + 2) % 4:
+            sn.turns = [d]
 
     # ---- one step for both snakes ----
     def step(self):
@@ -350,6 +348,8 @@ def play(cfg):
                         g.key(ev.key)
                 ev = pollevent()
         t += period
+        if t <= now():
+            t = now() + period   # fell behind: skip ahead, never rush extra moves
         g.left = end - now()
         g.step()
         if g.left <= 0:
